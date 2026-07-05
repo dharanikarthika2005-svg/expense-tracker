@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="summary-cards">
+  <div class="card income">
+    <h3>Total Income</h3>
+    <p>₹{{ "%.2f"|format(income) }}</p>
+  </div>
+  <div class="card expense">
+    <h3>Total Expenses</h3>
+    <p>₹{{ "%.2f"|format(expense) }}</p>
+  </div>
+  <div class="card balance {% if balance >= 0 %}positive{% else %}negative{% endif %}">
+    <h3>Balance</h3>
+    <p>₹{{ "%.2f"|format(balance) }}</p>
+  </div>
+</div>
+
+<div class="chart-box">
+  <h3>Monthly Summary</h3>
+  <canvas id="monthlyChart"></canvas>
+</div>
+
+<div class="txn-table">
+  <h3>Recent Transactions</h3>
+  {% if transactions %}
+  <table>
+    <thead>
+      <tr><th>Date</th><th>Type</th><th>Category</th><th>Amount</th><th>Note</th><th>Actions</th></tr>
+    </thead>
+    <tbody>
+    {% for t in transactions %}
+    <tr class="{{ 'income-row' if t['type']=='Income' else 'expense-row' }}">
+      <td>{{ t["date"] }}</td>
+      <td>{{ t["type"] }}</td>
+      <td>{{ t["category"] }}</td>
+      <td>₹{{ "%.2f"|format(t["amount"]) }}</td>
+      <td>{{ t["note"] or "—" }}</td>
+      <td>
+        <a href="{{ url_for('edit_transaction', tid=t['id']) }}" class="btn-edit">Edit</a>
+        <a href="{{ url_for('delete_transaction', tid=t['id']) }}" class="btn-del"
+           onclick="return confirm('Delete this transaction?')">Delete</a>
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="empty">No transactions yet. <a href="{{ url_for('add_transaction') }}">Add one!</a></p>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+fetch("/api/monthly").then(r=>r.json()).then(data=>{
+  if(!data.months || data.months.length === 0) return;
+  const ctx = document.getElementById("monthlyChart").getContext("2d");
+  new Chart(ctx, {
+    type: "bar",
+    data: {
+      labels: data.months,
+      datasets: [
+        { label: "Income",  data: data.income,   backgroundColor: "#4CAF50" },
+        { label: "Expense", data: data.expenses, backgroundColor: "#f44336" }
+      ]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { position: "top" } },
+      scales: { y: { beginAtZero: true } }
+    }
+  });
+});
+</script>
+{% endblock %}
